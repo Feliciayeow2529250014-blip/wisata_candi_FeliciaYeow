@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 
 class SignUpScreen extends StatefulWidget {
   SignUpScreen({super.key});
@@ -21,9 +22,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   //TODO 9. Buat metode signUp
   void _signUp() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    String name = _nameController.text.trim();
-    String username = _usernameController.text.trim();
-    String password = _passwordController.text.trim();
+    final String name = _nameController.text.trim();
+    final String username = _usernameController.text.trim();
+    final String password = _passwordController.text.trim();
 
     if (password.length < 8 ||
         !password.contains(RegExp(r'[A-Z]')) ||
@@ -31,32 +32,39 @@ class _SignUpScreenState extends State<SignUpScreen> {
         !password.contains(RegExp(r'[0-9]')) ||
         !password.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) {
       setState(() {
-        _errorText = 'Minimal 8 karakter, kombinasi Huruf Kapital, huruf kecil, angka, simbol';
+        _errorText = 'Minimal 8 karakter, kombinasi [A-Z], [a-z], [0-9], [!@#\\\$%^&*(),.?":{}|<>]';
       });
       return;
     }
 
-    setState(() {
-      _errorText = '';
-    });
+    // TODO: 3. Jika name, username, password tidak kosong lakukan enkripsi
+    if (name.isNotEmpty && username.isNotEmpty && password.isNotEmpty) {
+      final encrypt.Key key = encrypt.Key.fromLength(32);
+      final iv = encrypt.IV.fromLength(16);
 
-    //simpan data di sharedPreferences
-    prefs.setString('name', name);
-    prefs.setString('username', username);
-    prefs.setString('password', password);
+      final encrypter = encrypt.Encrypter(encrypt.AES(key));
+      final encryptedName = encrypter.encrypt(name, iv: iv);
+      final encryptedUsername = encrypter.encrypt(username, iv: iv);
+      final encryptedPassword = encrypter.encrypt(password, iv: iv);
 
-    //navigasi ke SignInScreen
+      // Simpan data pengguna di SharedPreferences
+      await prefs.setString('fullname', encryptedName.base64);
+      await prefs.setString('username', encryptedUsername.base64);
+      await prefs.setString('password', encryptedPassword.base64);
+      await prefs.setString('key', key.base64);
+      await prefs.setString('iv', iv.base64);
+      await prefs.setBool('isSignedIn', false);
+    }
+
+    if (!mounted) return;
+
+    // Buat navigasi ke SignInScreen
     Navigator.pushReplacementNamed(context, '/signin');
-    // print('*** Sign Up Berhasil!');
-    // print('Nama: $name');
-    // print('Nama Pengguna: $username');
-    // print('Kata Sandi: $password');
   }
 
-  //TODO 10. Buat metode dispose
+  // TODO: 11. Membuat metode dispose
   @override
   void dispose() {
-    //TODO Implemen dispose
     _nameController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();

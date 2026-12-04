@@ -25,9 +25,9 @@ class _DetailScreenState extends State<DetailScreen> {
     _loadFavoriteStatus();
   }
 
-  void _checkSignInStatus() async {
+  Future<void> _checkSignInStatus() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    bool signedIn = prefs.getBool('isSignIn') ?? false;
+    bool signedIn = prefs.getBool('isSignedIn') ?? false;
     setState(() {
       isSignedIn = signedIn;
     });
@@ -43,18 +43,27 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _toggleFavorite() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    // Menginisialisasi status favorit dari data model awal
-    // isFavorite = widget.candi.isFavorite;
-    if (!isSignedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.pushReplacementNamed(context, '/signin');
-      });
+
+    // Cek ulang status login terbaru langsung dari SharedPreferences saat tombol ditekan
+    bool currentSignIn =
+        prefs.getBool('isSignedIn') ?? prefs.getBool('isSignIn') ?? false;
+
+    if (!currentSignIn) {
+      // Gunakan pushNamed (bukan pushReplacementNamed) agar bisa kembali setelah login
+      if (!mounted) return;
+      await Navigator.pushNamed(context, '/signin');
+
+      // Setelah kembali dari halaman SignIn, perbarui status login dan favorit
+      await _checkSignInStatus();
+      _loadFavoriteStatus();
       return;
     }
+
     bool favoriteStatus = !isFavorite;
-    prefs.setBool('favorite_${widget.candi.name}', favoriteStatus);
+    await prefs.setBool('favorite_${widget.candi.name}', favoriteStatus);
 
     setState(() {
+      isSignedIn = true;
       isFavorite = favoriteStatus;
     });
   }
@@ -117,15 +126,14 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () {
-                          // <-- 3. Implementasi aksi toggle favorite sendiri menggunakan setState
-                          _toggleFavorite();
-                        },
+                        onPressed: _toggleFavorite,
                         icon: Icon(
                           isSignedIn && isFavorite
                               ? Icons.favorite
                               : Icons.favorite_border,
-                          color: isFavorite ? Colors.red : Colors.grey,
+                          color: isSignedIn && isFavorite
+                              ? Colors.red
+                              : Colors.grey,
                         ),
                       ),
                     ],
